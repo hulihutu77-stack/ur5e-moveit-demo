@@ -1,0 +1,37 @@
+import os
+from pathlib import Path
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch_ros.actions import Node
+from moveit_configs_utils import MoveItConfigsBuilder
+
+UR_TYPE = "ur5e"   # 改成实验室的型号，必须和终端 1 里 ur_control 的 ur_type 一致
+
+
+def generate_launch_description():
+    ur_description_dir = get_package_share_directory("ur_description")
+    ur_demo_dir = get_package_share_directory("ur_demo")
+
+    moveit_config = (
+        MoveItConfigsBuilder(robot_name="ur", package_name="ur_moveit_config")
+        # URDF：显式从 ur_description 加载
+        .robot_description(
+            file_path=os.path.join(ur_description_dir, "urdf", "ur.urdf.xacro"),
+            mappings={"ur_type": UR_TYPE, "name": UR_TYPE},
+        )
+        # SRDF：照抄 UR 官方 launch 的写法
+        .robot_description_semantic(Path("srdf") / "ur.srdf.xacro", {"name": UR_TYPE})
+        # 我们自己的 moveit_py 配置
+        .moveit_cpp(file_path=os.path.join(ur_demo_dir, "config", "moveit_py.yaml"))
+        .to_moveit_configs()
+    )
+
+    moveit_py_node = Node(
+        package="ur_demo",
+        executable="go_to_pose",
+        output="screen",
+        parameters=[moveit_config.to_dict()],
+    )
+
+    return LaunchDescription([moveit_py_node])
