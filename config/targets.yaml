@@ -1,0 +1,16 @@
+# 巡航目标点（坐标相对于 frame_id，单位：米）
+frame_id: base_link
+home_state: home                            # 换成你在 SRDF 里用的那个预设姿态名
+default_orientation: [1.0, 0.0, 0.0, 0.0]   # 四元数 x, y, z, w：末端朝下
+
+targets:
+  - name: front_left
+    position: [0.4, 0.2, 0.4]
+  - name: front_right
+    position: [0.4, -0.2, 0.4]
+  - name: low_right
+    position: [0.3, -0.3, 0.25]
+  - name: low_left
+    position: [0.3, 0.3, 0.25]
+  - name: too_far                           # 故意设一个够不着的点，测试"失败就跳过"
+    position: [1.2, 0.0, 0.4]

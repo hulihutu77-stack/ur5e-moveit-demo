@@ -3,6 +3,8 @@ from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from moveit_configs_utils import MoveItConfigsBuilder
 
@@ -27,11 +29,17 @@ def generate_launch_description():
         .to_moveit_configs()
     )
 
+    script_arg = DeclareLaunchArgument(
+        "script",
+        default_value="patrol",
+        description="Which script to run: patrol or go_to_pose",
+    )
+
     moveit_py_node = Node(
         package="ur_demo",
-        executable="go_to_pose",
+        executable=LaunchConfiguration("script"),
         output="screen",
         parameters=[moveit_config.to_dict()],
     )
 
-    return LaunchDescription([moveit_py_node])
+    return LaunchDescription([script_arg, moveit_py_node])
