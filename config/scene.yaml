@@ -1,0 +1,11 @@
+# 障碍物（坐标相对于 frame_id，单位：米；position 是物体中心）
+frame_id: base_link
+obstacles:
+  - name: table
+    type: box
+    dimensions: [1.6, 1.6, 0.02]   # 长、宽、高
+    position: [0.0, 0.0, -0.02]    # 桌面略低于机器人底座，避免一开始就"碰撞"
+  - name: pillar
+    type: box
+    dimensions: [0.1, 0.1, 0.6]
+    position: [0.45, 0.0, 0.3]     # 正好挡在 front_left 和 front_right 之间

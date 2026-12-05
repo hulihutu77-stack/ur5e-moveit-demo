@@ -14,3 +14,6 @@ targets:
     position: [0.3, 0.3, 0.25]
   - name: too_far                           # 故意设一个够不着的点，测试"失败就跳过"
     position: [1.2, 0.0, 0.4]
+
+  - name: inside_pillar              # 故意放在柱子里面，测试碰撞预检查
+    position: [0.45, 0.0, 0.3]

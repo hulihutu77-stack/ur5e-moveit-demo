@@ -8,6 +8,8 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from moveit_configs_utils import MoveItConfigsBuilder
 
+from launch.conditions import IfCondition
+
 UR_TYPE = "ur5e"   # 改成实验室的型号，必须和终端 1 里 ur_control 的 ur_type 一致
 
 
@@ -35,6 +37,12 @@ def generate_launch_description():
         description="Which script to run: patrol or go_to_pose",
     )
 
+    rviz_arg = DeclareLaunchArgument(
+        "rviz",
+        default_value="true",
+        description="Start RViz?",
+    )
+
     moveit_py_node = Node(
         package="ur_demo",
         executable=LaunchConfiguration("script"),
@@ -42,4 +50,22 @@ def generate_launch_description():
         parameters=[moveit_config.to_dict()],
     )
 
-    return LaunchDescription([script_arg, moveit_py_node])
+# RViz 节点, 启动 RViz
+    rviz_config = os.path.join(ur_demo_dir, "config", "ur_demo.rviz")
+    rviz_node = Node(
+        package="rviz2",
+        executable="rviz2",
+        name="rviz2",
+        output="log",
+        # 配置文件存在就用它，第一次还没保存过就用 RViz 默认界面
+        arguments=["-d", rviz_config] if os.path.exists(rviz_config) else [],
+        parameters=[
+            moveit_config.robot_description,
+            moveit_config.robot_description_semantic,
+            moveit_config.robot_description_kinematics,
+        ],
+        condition=IfCondition(LaunchConfiguration("rviz")),
+    )
+
+
+    return LaunchDescription([script_arg, rviz_arg, moveit_py_node, rviz_node])
