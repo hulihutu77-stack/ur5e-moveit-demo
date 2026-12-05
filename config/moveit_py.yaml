@@ -8,7 +8,8 @@ planning_scene_monitor_options:
   wait_for_initial_state_timeout: 10.0
 
 planning_pipelines:
-  pipeline_names: ["ompl"]
+  pipeline_names: ["ompl", "chomp", "pilz_industrial_motion_planner"]
+  # CHOMP 和 Pilz 的配置不用自己写：MoveItConfigsBuilder 会自动从 UR官方包 ur_moveit_config/config/ 里读取 chomp_planning.yaml 和 Pilz 的那两个文件
 
 plan_request_params:
   planning_attempts: 1

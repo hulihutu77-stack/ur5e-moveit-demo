@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import yaml
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -43,11 +44,14 @@ def generate_launch_description():
         description="Start RViz?",
     )
 
+    with open(os.path.join(ur_demo_dir, "config", "ompl_planners.yaml")) as f:
+        ompl_planners = yaml.safe_load(f)
+
     moveit_py_node = Node(
         package="ur_demo",
         executable=LaunchConfiguration("script"),
         output="screen",
-        parameters=[moveit_config.to_dict()],
+        parameters=[moveit_config.to_dict(), ompl_planners],
     )
 
 # RViz 节点, 启动 RViz
