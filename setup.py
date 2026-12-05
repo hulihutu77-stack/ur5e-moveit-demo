@@ -31,6 +31,7 @@ setup(
         'console_scripts': [
             'go_to_pose = ur_demo.go_to_pose:main',  # 注册可执行程序
             'patrol = ur_demo.patrol:main',
+            'benchmark = ur_demo.benchmark:main',
         ],
     },
 )
