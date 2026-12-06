@@ -19,9 +19,9 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='wenze',
-    maintainer_email='wenze@todo.todo',
-    description='TODO: Package description',
-    license='TODO: License declaration',
+    maintainer_email='hulihutu77@gmail.com',
+    description='Simulated UR5e moving through target poses with obstacle avoidance using MoveIt 2 (moveit_py), plus a small motion planner comparison.',
+    license='MIT',
     extras_require={
         'test': [
             'pytest',
@@ -29,9 +29,9 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'go_to_pose = ur_demo.go_to_pose:main',  # 注册可执行程序
             'patrol = ur_demo.patrol:main',
             'benchmark = ur_demo.benchmark:main',
+            'show_states = ur_demo.show_states:main',
         ],
     },
 )

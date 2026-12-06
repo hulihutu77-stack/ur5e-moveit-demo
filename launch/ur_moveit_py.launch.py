@@ -33,9 +33,9 @@ def generate_launch_description():
     )
 
     script_arg = DeclareLaunchArgument(
-        "script",
+        "scripts",
         default_value="patrol",
-        description="Which script to run: patrol or go_to_pose",
+        description="Which scripts to run: patrol or go_to_pose",
     )
 
     rviz_arg = DeclareLaunchArgument(
@@ -49,7 +49,7 @@ def generate_launch_description():
 
     moveit_py_node = Node(
         package="ur_demo",
-        executable=LaunchConfiguration("script"),
+        executable=LaunchConfiguration("scripts"),
         output="screen",
         parameters=[moveit_config.to_dict(), ompl_planners],
     )

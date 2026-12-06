@@ -1,4 +1,4 @@
-repetitions: 20          # 先试跑；确认没问题后改成 20
+repetitions: 20
 planning_time: 2.0
 
 planners:
@@ -8,13 +8,11 @@ planners:
   - {label: CHOMP,      pipeline: chomp, planner_id: ""}
   - {label: Pilz-PTP,   pipeline: pilz_industrial_motion_planner, planner_id: PTP}
 
-# 实验专用的目标点（坐标相对于 base_link，末端朝下）
-targets:
-  - {name: free_left,    position: [-0.3, 0.4, 0.4]}   # 机器人左后方，远离柱子
-  - {name: pillar_left,  position: [0.55, 0.25, 0.3]}  # 柱子左前方
-  - {name: pillar_right, position: [0.55, -0.25, 0.3]} # 柱子右前方
-
 # start / goal：home，或者上面 / targets.yaml 里的目标点名
 tasks:
-  - {label: free_space,    start: home,        goal: free_left}
-  - {label: around_pillar, start: pillar_left, goal: pillar_right}
+  - label: free_space
+    start: home
+    goal:  [1.94, -1.10, 1.21, 1.46, 1.57, -2.77]
+  - label: around_pillar          # 这组姿态下大臂会扫过柱子，必须绕路
+    start: [0.20, 0.12, -0.94, 2.39, 1.57, 1.77]
+    goal:  [-0.65, -0.78, 0.94, 1.41, 1.57, 0.92]

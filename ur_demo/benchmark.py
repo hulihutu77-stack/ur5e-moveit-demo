@@ -63,15 +63,29 @@ def solve_joint_goal(psm, robot_model, pose, seed_positions, attempts=20, ik_tim
     return None
 
 
-def resolve_endpoint(name, seed_positions, ctx):
-    """把任务里的名字变成 RobotState；找不到合适的解返回 None。"""
-    if name == ctx["home"]:
+def resolve_endpoint(spec, seed_positions, ctx):
+    """spec 可以是：关节角度列表、home，或目标点名。返回 RobotState；不可用时返回 None。"""
+    # ① 直接给定关节角度
+    if isinstance(spec, list):
+        state = state_from_positions(ctx["robot_model"], [float(x) for x in spec])
+        with ctx["psm"].read_only() as scene:
+            if scene.is_state_colliding(
+                robot_state=state, joint_model_group_name=GROUP, verbose=True
+            ):
+                ctx["logger"].error(f"Joint state {spec} is in collision")
+                return None
+        return state
+
+    # ② 预设姿态 home
+    if spec == ctx["home"]:
         return state_from_positions(ctx["robot_model"], ctx["home_positions"])
-    target = ctx["targets_by_name"][name]
+
+    # ③ 目标点名：从起点附近求 IK
+    target = ctx["targets_by_name"][spec]
     pose = make_pose(target["position"], target.get("orientation", ctx["default_orientation"]))
     state = solve_joint_goal(ctx["psm"], ctx["robot_model"], pose, seed_positions)
     if state is None:
-        ctx["logger"].error(f"No collision-free IK solution for '{name}'")
+        ctx["logger"].error(f"No collision-free IK solution for '{spec}'")
     return state
 
 
