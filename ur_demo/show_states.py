@@ -14,7 +14,7 @@ from ur_demo.patrol import (
 )
 from ur_demo.benchmark import state_from_positions
 
-TASK = "free_space"   # which task to show
+TASK = "around_pillar"   # which task to show
 PAUSE = 15.0          # pause at start and goal [s]
 N_CHECK = 50          # number of segments checked on the straight path
 
