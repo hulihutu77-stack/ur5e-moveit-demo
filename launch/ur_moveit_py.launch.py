@@ -11,7 +11,7 @@ from moveit_configs_utils import MoveItConfigsBuilder
 
 from launch.conditions import IfCondition
 
-UR_TYPE = "ur5e"   # 改成实验室的型号，必须和终端 1 里 ur_control 的 ur_type 一致
+UR_TYPE = "ur5e"
 
 
 def generate_launch_description():
@@ -20,14 +20,13 @@ def generate_launch_description():
 
     moveit_config = (
         MoveItConfigsBuilder(robot_name="ur", package_name="ur_moveit_config")
-        # URDF：显式从 ur_description 加载
+        # URDF: load explicitly from ur_description
         .robot_description(
             file_path=os.path.join(ur_description_dir, "urdf", "ur.urdf.xacro"),
             mappings={"ur_type": UR_TYPE, "name": UR_TYPE},
         )
-        # SRDF：照抄 UR 官方 launch 的写法
         .robot_description_semantic(Path("srdf") / "ur.srdf.xacro", {"name": UR_TYPE})
-        # 我们自己的 moveit_py 配置
+        # moveit_py configuration
         .moveit_cpp(file_path=os.path.join(ur_demo_dir, "config", "moveit_py.yaml"))
         .to_moveit_configs()
     )
@@ -54,14 +53,13 @@ def generate_launch_description():
         parameters=[moveit_config.to_dict(), ompl_planners],
     )
 
-# RViz 节点, 启动 RViz
+# RViz
     rviz_config = os.path.join(ur_demo_dir, "config", "ur_demo.rviz")
     rviz_node = Node(
         package="rviz2",
         executable="rviz2",
         name="rviz2",
         output="log",
-        # 配置文件存在就用它，第一次还没保存过就用 RViz 默认界面
         arguments=["-d", rviz_config] if os.path.exists(rviz_config) else [],
         parameters=[
             moveit_config.robot_description,

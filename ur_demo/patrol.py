@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""里程碑 4：在有障碍物的场景中巡航。规划前预检查目标，最后输出汇总。"""
+"""Move through a list of targets in a scene with obstacles.
+Each target is pre-checked before planning; a summary is printed at the end."""
 import os
 import time
 
@@ -11,10 +12,10 @@ from geometry_msgs.msg import Pose, PoseStamped
 from moveit_msgs.msg import CollisionObject
 from shape_msgs.msg import SolidPrimitive
 from moveit.planning import MoveItPy
-from moveit.core.robot_state import RobotState  # noqa: F401  只为注册类型
+from moveit.core.robot_state import RobotState  # noqa: F401  only imported to register the type
 from moveit.core.planning_scene import PlanningScene  # noqa: F401
 
-# ===== 机器人相关的名字 =====
+# ===== Robot-specific names =====
 GROUP = "ur_manipulator"
 TIP_LINK = "tool0"
 CONTROLLER = "joint_trajectory_controller"
@@ -28,16 +29,16 @@ SHAPE_TYPES = {
 
 
 def load_config(file_name):
-    """从本包安装后的 config 目录读取 YAML，返回字典。"""
+    """Load a YAML file from the installed config folder of this package."""
     path = os.path.join(get_package_share_directory(PACKAGE), "config", file_name)
     with open(path) as f:
         return yaml.safe_load(f)
 
 
-# ---------- 规划场景 ----------
+# ---------- Planning scene ----------
 
 def add_obstacles(psm, frame_id, obstacles, logger):
-    """把 YAML 里的每个障碍物作为一个独立的碰撞物体加入场景。"""
+    """Add each obstacle from the YAML file as its own collision object."""
     with psm.read_write() as scene:
         for ob in obstacles:
             collision_object = CollisionObject()
@@ -69,29 +70,30 @@ def clear_obstacles(psm):
 
 
 def precheck(psm, pose, logger, attempts=10, ik_timeout=0.1):
-    """规划前检查目标：返回 'ok'、'unreachable' 或 'collision'。机械臂不会动。
+    """Check a target before planning. Returns 'ok', 'unreachable' or 'collision'.
+    The arm does not move.
 
-    同一个末端位姿可能有多组 IK 解，所以换不同的起始猜测多试几次，
-    只要找到一组不碰撞的解就算通过。
+    One end-effector pose can have several IK solutions, so try a few different
+    start guesses. The target passes as soon as one solution is collision-free.
     """
     with psm.read_only() as scene:
         robot_state = scene.current_state
         original = robot_state.get_joint_group_positions(GROUP)
 
-        status = "unreachable"          # 默认：一组解都没找到
+        status = "unreachable"          # default: no IK solution found
         for i in range(attempts):
             if i > 0:
-                robot_state.set_to_random_positions()   # 换一个随机的起始猜测
+                robot_state.set_to_random_positions()   # try another random start guess
             if not robot_state.set_from_ik(GROUP, pose, TIP_LINK, ik_timeout):
-                continue                                # 这次没解出来，再试
+                continue                                # no solution this time, try again
             robot_state.update()
             colliding = scene.is_state_colliding(
                 robot_state=robot_state, joint_model_group_name=GROUP, verbose=False
             )
             if colliding:
-                status = "collision"    # 找到了解，但这组会碰撞，继续找别的解
+                status = "collision"    # solution found but in collision, keep looking
                 continue
-            status = "ok"               # 找到一组不碰撞的解
+            status = "ok"               # collision-free solution found
             break
 
         robot_state.set_joint_group_positions(GROUP, original)
@@ -99,11 +101,11 @@ def precheck(psm, pose, logger, attempts=10, ik_timeout=0.1):
     return status
 
 
-# ---------- 运动 ----------
+# ---------- Motion ----------
 
 def plan_and_execute(robot, arm, logger, max_tries=5, sleep_time=0.5):
-    """规划并执行，失败时重新规划（RRT 是随机的，重试常常能成功）。
-    返回 (是否成功, 所有尝试的总规划耗时)。"""
+    """Plan and execute. If planning fails, try again (RRT is random, so a retry
+    often works). Returns (success, total planning time over all attempts)."""
     total_time = 0.0
     for attempt in range(1, max_tries + 1):
         start = time.perf_counter()
@@ -151,7 +153,7 @@ def go_to_pose(robot, arm, logger, frame_id, pose):
     return plan_and_execute(robot, arm, logger)
 
 
-# ---------- 主流程 ----------
+# ---------- Main ----------
 
 def main():
     rclpy.init()
@@ -169,10 +171,10 @@ def main():
     logger.info("MoveItPy instance created")
     time.sleep(3.0)
 
-    # ===== 布置场景 =====
+    # ===== Set up the scene =====
     add_obstacles(psm, scene_cfg["frame_id"], scene_cfg.get("obstacles", []), logger)
 
-    # ===== 开始：回到预设姿态 =====
+    # ===== Start: go to the named home state =====
     logger.info(f"Resetting to '{home}'")
     if not go_to_named(ur, arm, logger, home):
         logger.error("Could not reach the home state, stopping")
@@ -180,7 +182,7 @@ def main():
         rclpy.shutdown()
         return
 
-    # ===== 依次巡航 =====
+    # ===== Visit the targets one by one =====
     results = []
     for target in targets_cfg["targets"]:
         name = target.get("name", "unnamed")
@@ -204,13 +206,13 @@ def main():
             logger.error(f"Target '{name}' raised an error: {e}")
             results.append((name, "ERROR", 0.0))
 
-    # ===== 结束：回到预设姿态，清理场景 =====
+    # ===== End: go back home and clear the scene =====
     logger.info(f"Resetting to '{home}'")
     go_to_named(ur, arm, logger, home)
-    # time.sleep(15.0)  # 留 15 秒观察 RViz, 别那么快清除障碍物
+    # time.sleep(15.0)  # keep the obstacles for 15 s to look at them in RViz
     clear_obstacles(psm)
 
-    # ===== 汇总 =====
+    # ===== Summary =====
     n_ok = 0
     for _, status, _ in results:
         if status == "OK":

@@ -51,10 +51,16 @@ Each of the five planners planned each task 20 times (planning only, nothing exe
 Requirements: Ubuntu 24.04, ROS 2 Jazzy, MoveIt 2 built from source (for moveit_py), and the Universal Robots ROS 2 packages (from apt).
 
 ```bash
-# Build (this package is in ~/ws_ur/src)
+# Get the code into a ROS 2 workspace
+mkdir -p ~/ws_ur/src
+cd ~/ws_ur/src
+git clone https://github.com/<your-username>/ur5e-moveit-demo.git ur_demo
+
+# Install dependencies and build
+cd ~/ws_ur
 source /opt/ros/jazzy/setup.bash
 source ~/ws_moveit/install/setup.bash
-cd ~/ws_ur
+rosdep install --from-paths src --ignore-src -y
 colcon build --symlink-install
 source install/setup.bash
 
@@ -62,11 +68,12 @@ source install/setup.bash
 ros2 launch ur_robot_driver ur_control.launch.py ur_type:=ur5e robot_ip:=yyy.yyy.yyy.yyy \
   use_mock_hardware:=true initial_joint_controller:=joint_trajectory_controller launch_rviz:=false
 
-# Terminal 2 (same sources as above): run a scripts, patrol by default
+# Terminal 2 (same sources as above): run a script, patrol by default
 ros2 launch ur_demo ur_moveit_py.launch.py
-ros2 launch ur_demo ur_moveit_py.launch.py scripts:=benchmark rviz:=false
+ros2 launch ur_demo ur_moveit_py.launch.py script:=benchmark rviz:=false
+ros2 launch ur_demo ur_moveit_py.launch.py script:=show_states
 ```
 
 - `patrol`: the patrol demo
-- `benchmark`: the planner comparison. Results go to `results/`, plot them with `scripts/plot_benchmark.py`
+- `benchmark`: the planner comparison. Results are saved to `~/ur_demo_results/` (or the folder in `UR_DEMO_RESULTS_DIR`). Plot a result with `python3 scripts/plot_benchmark.py <file>.csv`
 - `show_states`: moves the arm to the start and goal of a task, and checks whether the straight path between them hits anything

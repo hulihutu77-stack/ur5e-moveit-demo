@@ -1,4 +1,4 @@
-# 给 UR 的 OMPL 补上算法配置（UR 官方配置里没有）
+# algorithm configuration for UR OMPL
 ompl:
   planner_configs:
     RRTConnectkConfigDefault:

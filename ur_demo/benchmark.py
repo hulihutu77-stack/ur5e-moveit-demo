@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""里程碑 5：比较不同规划器的成功率、规划耗时和路径长度。只规划，不执行。"""
+"""Compare motion planners: success rate, planning time and path length.
+Plans only, nothing is executed."""
 import csv
 import math
 import os
@@ -11,27 +12,29 @@ import rclpy
 from rclpy.logging import get_logger
 from moveit.planning import MoveItPy, PlanRequestParameters
 from moveit.core.robot_state import RobotState
-from moveit.core.planning_scene import PlanningScene  # noqa: F401  只为注册类型
+from moveit.core.planning_scene import PlanningScene   # noqa: F401  only imported to register the type
 
 from ur_demo.patrol import (
     GROUP, TIP_LINK, load_config, add_obstacles, clear_obstacles, make_pose, go_to_named,
 )
 
-RESULTS_DIR = "/media/psf/ParallelUbuntu/ur_demo/results"   # 共享文件夹，Mac 上也能看到
+# Where the CSV files are saved. Set the environment variable UR_DEMO_RESULTS_DIR to change it.
+RESULTS_DIR = os.environ.get("UR_DEMO_RESULTS_DIR", os.path.expanduser("~/ur_demo_results"))
 
 
 def state_from_positions(robot_model, positions):
-    """用一组关节角度构造 RobotState。"""
+    """Build a RobotState from a list of joint positions."""
     state = RobotState(robot_model)
     state.set_joint_group_positions(GROUP, positions)
     state.update()
     return state
 
-# UR 关节限位（弧度），顺序：shoulder_pan, shoulder_lift, elbow, wrist_1, wrist_2, wrist_3
+# UR joint limits [rad], order: shoulder_pan, shoulder_lift, elbow, wrist_1, wrist_2, wrist_3
 JOINT_LIMITS = [2 * math.pi, 2 * math.pi, math.pi, 2 * math.pi, 2 * math.pi, 2 * math.pi]
 
 def unwrap_to_seed(positions, seed):
-    """同一个姿态可以差 2π。把每个关节调整到离 seed 最近的等价角度（不超出限位）。"""
+    """The same pose can be reached with angles 2*pi apart. Move each joint to the
+    equivalent angle closest to the seed (within the joint limits)."""
     result = []
     for q, s, limit in zip(positions, seed, JOINT_LIMITS):
         while q - s > math.pi and q - 2 * math.pi >= -limit:
@@ -42,8 +45,9 @@ def unwrap_to_seed(positions, seed):
     return result
 
 def solve_joint_goal(psm, robot_model, pose, seed_positions, attempts=20, ik_timeout=0.1):
-    """为末端位姿找一组不碰撞的关节解。
-    第一次从 seed（起点）出发求解，得到的通常是离起点最近的解；失败再随机换起点。"""
+    """Find a collision-free joint solution for an end-effector pose.
+    The first try starts from the seed (the start state), which usually gives the
+    solution closest to it. If that fails, try again from random states."""
     with psm.read_only() as scene:
         state = RobotState(robot_model)
         for i in range(attempts):
@@ -64,8 +68,9 @@ def solve_joint_goal(psm, robot_model, pose, seed_positions, attempts=20, ik_tim
 
 
 def resolve_endpoint(spec, seed_positions, ctx):
-    """spec 可以是：关节角度列表、home，或目标点名。返回 RobotState；不可用时返回 None。"""
-    # ① 直接给定关节角度
+    """spec can be a list of joint positions, the home state, or a target name.
+    Returns a RobotState, or None if no valid state is found."""
+    # 1. Joint positions given directly
     if isinstance(spec, list):
         state = state_from_positions(ctx["robot_model"], [float(x) for x in spec])
         with ctx["psm"].read_only() as scene:
@@ -76,11 +81,11 @@ def resolve_endpoint(spec, seed_positions, ctx):
                 return None
         return state
 
-    # ② 预设姿态 home
+    # 2. Named state home
     if spec == ctx["home"]:
         return state_from_positions(ctx["robot_model"], ctx["home_positions"])
 
-    # ③ 目标点名：从起点附近求 IK
+    # 3. Target name: solve IK, starting from the seed
     target = ctx["targets_by_name"][spec]
     pose = make_pose(target["position"], target.get("orientation", ctx["default_orientation"]))
     state = solve_joint_goal(ctx["psm"], ctx["robot_model"], pose, seed_positions)
@@ -90,7 +95,7 @@ def resolve_endpoint(spec, seed_positions, ctx):
 
 
 def make_params(robot, pipeline, planner_id, planning_time):
-    """以 moveit_py.yaml 里的 benchmark.plan_request_params 为模板。"""
+    """Start from benchmark.plan_request_params in moveit_py.yaml."""
     params = PlanRequestParameters(robot, "benchmark")
     params.planning_pipeline = pipeline
     params.planner_id = planner_id
@@ -104,7 +109,7 @@ def joint_distance(a, b):
 
 
 def trajectory_metrics(trajectory):
-    """返回 (关节空间路径长度[rad], 轨迹执行时长[s], 轨迹点数)。"""
+    """Return (joint-space path length [rad], trajectory duration [s], number of points)."""
     points = trajectory.get_robot_trajectory_msg().joint_trajectory.points
     length = 0.0
     for a, b in zip(points[:-1], points[1:]):
@@ -130,7 +135,7 @@ def main():
 
     add_obstacles(psm, scene_cfg["frame_id"], scene_cfg.get("obstacles", []), logger)
 
-    # ===== 先真的走到 home，读出它的关节角度 =====
+    # ===== Move to home first and read its joint positions =====
     if not go_to_named(ur, arm, logger, home):
         logger.error("Could not reach the home state, stopping")
         clear_obstacles(psm)
@@ -146,16 +151,16 @@ def main():
         "psm": psm,
         "logger": logger,
         "default_orientation": targets_cfg.get("default_orientation", [1.0, 0.0, 0.0, 0.0]),
-        # targets.yaml 和 benchmark.yaml 里的目标点合在一起
+        # targets from targets.yaml and benchmark.yaml together
         "targets_by_name": {t["name"]: t
                             for t in targets_cfg["targets"] + bench.get("targets", [])},
     }
 
-    # ===== 实验主循环 =====
+    # ===== Main loop =====
     rows = []
     reps = bench["repetitions"]
     for task in bench["tasks"]:
-        # 起点从 home 附近求解，终点从起点附近求解；所有规划器共用这一对
+        # Start is solved near home, goal near the start; all planners use the same pair
         start = resolve_endpoint(task["start"], home_positions, ctx)
         if start is None:
             logger.error(f"Skipping task '{task['label']}': no start state")
@@ -209,7 +214,7 @@ def main():
         rclpy.shutdown()
         return
 
-    # ===== 保存 CSV =====
+    # ===== Save CSV =====
     os.makedirs(RESULTS_DIR, exist_ok=True)
     path = os.path.join(RESULTS_DIR, f"benchmark_{datetime.now():%Y%m%d_%H%M%S}.csv")
     with open(path, "w", newline="") as f:
@@ -218,7 +223,7 @@ def main():
         writer.writerows(rows)
     logger.info(f"Results saved to {path}")
 
-    # ===== 汇总 =====
+    # ===== Summary =====
     logger.info(f"{'task':<15}{'planner':<12}{'success':>9}{'median t':>10}"
                 f"{'mean len':>10}{'detour':>8}")
     for task in bench["tasks"]:

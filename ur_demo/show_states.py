@@ -6,7 +6,7 @@ import time
 import rclpy
 from rclpy.logging import get_logger
 from moveit.planning import MoveItPy
-from moveit.core.robot_state import RobotState  # noqa: F401  只为注册类型
+from moveit.core.robot_state import RobotState  # noqa: F401  only imported to register the type
 from moveit.core.planning_scene import PlanningScene  # noqa: F401
 
 from ur_demo.patrol import (
@@ -14,13 +14,14 @@ from ur_demo.patrol import (
 )
 from ur_demo.benchmark import state_from_positions
 
-TASK = "free_space"   # 要查看哪个任务
-PAUSE = 15.0             # 在起点和终点各停多少秒
-N_CHECK = 50             # 直线路径上检查多少段
+TASK = "free_space"   # which task to show
+PAUSE = 15.0          # pause at start and goal [s]
+N_CHECK = 50          # number of segments checked on the straight path
 
 
 def straight_line_check(psm, robot_model, start, goal, n=N_CHECK):
-    """沿关节空间直线均匀取 n+1 个姿态，返回会碰撞的那些点的编号。"""
+    """Take n+1 evenly spaced states on the straight joint-space path and return
+    the indices of the ones in collision."""
     colliding = []
     with psm.read_only() as scene:
         for i in range(n + 1):
@@ -35,7 +36,7 @@ def straight_line_check(psm, robot_model, start, goal, n=N_CHECK):
 
 
 def go_to_joints(robot, arm, logger, robot_model, positions):
-    """用默认规划器（OMPL）规划并执行，走到给定的关节角度。"""
+    """Plan with the default planner (OMPL) and move to the given joint positions."""
     arm.set_start_state_to_current_state()
     arm.set_goal_state(robot_state=state_from_positions(robot_model, positions))
     ok, _ = plan_and_execute(robot, arm, logger)
@@ -63,11 +64,11 @@ def main():
     with psm.read_only() as scene:
         home_positions = list(scene.current_state.get_joint_group_positions(GROUP))
 
-    # 起点、终点：可以是关节角度列表，也可以是 home
+    # Start and goal: a list of joint positions, or home
     start = home_positions if task["start"] == home else [float(x) for x in task["start"]]
     goal = home_positions if task["goal"] == home else [float(x) for x in task["goal"]]
 
-    # ① 直线检查
+    # 1. Straight-line check
     hits = straight_line_check(psm, robot_model, start, goal)
     if hits:
         logger.info(f"[{TASK}] straight joint-space line: {len(hits)}/{N_CHECK + 1} "
@@ -75,11 +76,11 @@ def main():
     else:
         logger.info(f"[{TASK}] straight joint-space line: no collision")
 
-    # ② 走到起点，停下
+    # 2. Move to the start and pause
     if go_to_joints(ur, arm, logger, robot_model, start):
         logger.info(f"[{TASK}] at START, pausing {PAUSE:.0f}s")
         time.sleep(PAUSE)
-        # ③ 走到终点（OMPL 规划，可以看它怎么绕），停下
+        # 3. Move to the goal (planned by OMPL, so you can see the detour) and pause
         if go_to_joints(ur, arm, logger, robot_model, goal):
             logger.info(f"[{TASK}] at GOAL, pausing {PAUSE:.0f}s")
             time.sleep(PAUSE)
